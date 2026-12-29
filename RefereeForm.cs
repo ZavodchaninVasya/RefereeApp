@@ -17,54 +17,45 @@ namespace RefereeApp
         private TextBox _blueName = new TextBox();
         private ScLabel _dojangLabel = new();
 
-        private ScLabel _redBig = new();
-        private ScLabel _blueBig = new();
-        private ScLabel[] _judgeRed = new ScLabel[4];
-        private ScLabel[] _judgeBlue = new ScLabel[4];
+        // Шлемы между именами
+        private HelmetPanel _redHelmet = new();
+        private HelmetPanel _blueHelmet = new();
 
-        private ScLabel[] _judgeNote = new ScLabel[4];
+        // Счетчики (замечания / предупреждения) — красная/синяя стороны
+        private ScLabel[] _redCounters = new ScLabel[2];  // 0=замечания, 1=предупреждения
+        private ScLabel[] _blueCounters = new ScLabel[2];
 
-        // Ячейки-счётчики (как в исходнике: замечания/предупреждения/зачётный удар по сторонам)
-        private ScLabel[] _redCounters = new ScLabel[3];   // 0=зачёт,1=замечания,2=предупреждения
-        private ScLabel[] _blueCounters = new ScLabel[3];
-        private readonly List<ScLabel> _rowCapLabels = new();  // подписи строк счётчиков
+        // Судьи 1-4: 1/2 лежат слева (красные), 3/4 справа (синие)
+        private ScLabel[] _judgeRed = new ScLabel[2];
+        private ScLabel[] _judgeBlue = new ScLabel[2];
+        private ScLabel[] _judgeNote = new ScLabel[2];
+        private ScLabel[] _judgeNoteBlue = new ScLabel[2];
+
+        private ManualScoreDialog[,] _manualJudge = new ManualScoreDialog[2, 2];
+        private ManualScoreDialog[,] _manualCounter = new ManualScoreDialog[2, 2];
 
         private ScLabel _trophyRed = new();
         private ScLabel _trophyBlue = new();
+
+        // Большой общий счёт (красный | синий)
+        private ScLabel _redBig = new();
+        private ScLabel _blueBig = new();
 
         private ScLabel _timerLabel = new();
         private ScLabel _roundLabel = new();
         private ScLabel _clockLabel = new();
 
-        private ScButton _btnPause = new();
-        private ScButton _btnBreak = new();
         private ScButton _btnMedRed = new();
         private ScButton _btnMedBlue = new();
         private ScButton _btnStopMed = new();
         private ScButton _btnMain = new();
         private ScButton _btnRescan = new();
-        private ScButton _btnImport = new();
         private ScButton _btnAbort = new();
         private ScButton _btnGong = new();
-        private ScButton _btnRedStrike = new();
-        private ScButton _btnBlueStrike = new();
-        private ScButton _btnRedWarn = new();
-        private ScButton _btnBlueWarn = new();
-        private ScButton _btnRedNote = new();
-        private ScButton _btnBlueNote = new();
-        private ScButton _btnStop = new();
         private ScButton? _btnSettings;
 
-        // Ручная оценка: +/− для каждого судьи и каждого счётчика
-        private ScButton[,] _judgeMinus = new ScButton[4, 2]; // [judge, side]
-        private ScButton[,] _judgePlus = new ScButton[4, 2];   // [judge, side]
-        private ScButton[,] _cntMinus = new ScButton[3, 2];    // [counter, side]
-        private ScButton[,] _cntPlus = new ScButton[3, 2];
-        // Диалоги ручного ввода для каждого судьи и каждого счётчика
-        private ManualScoreDialog[,] _manualJudge = new ManualScoreDialog[4, 2];
-        private ManualScoreDialog[,] _manualCounter = new ManualScoreDialog[3, 2];
-        // Счётчики: 0=зачётный удар, 1=замечания, 2=предупреждения
-        private int[] _redCnt = new int[3], _blueCnt = new int[3];
+        // Счётчики: 0=замечания, 1=предупреждения
+        private int[] _redCnt = new int[2], _blueCnt = new int[2];
 
         private CheckBox _chkRedDq = new CheckBox();
         private CheckBox _chkBlueDq = new CheckBox();
@@ -87,10 +78,8 @@ namespace RefereeApp
         private int _savedTimeBeforeMed = 120;
         private bool _roundFinished = false;
         private int _redVotes = 0, _blueVotes = 0;
-        private int _redNotes = 0, _blueNotes = 0;
-        private int _redWarns = 0, _blueWarns = 0;
         private bool _redDq = false, _blueDq = false;
-        private int[,] _judgeScores = new int[4, 2];
+        private int[,] _judgeScores = new int[2, 2];
 
         private List<Dictionary<string, string>> _participants = new();
         private ScoreHistoryLogger _historyLogger;
@@ -118,20 +107,26 @@ namespace RefereeApp
             _blueName.Text = "Коротаева Есения";
             _dojangLabel.Text = "Донг№1";
 
-            // ── Плашки имён бойцов ──
+            // ── Плашки имён бойцов (красная полоса слева, синяя справа) ──
             _redName.BorderStyle = BorderStyle.None;
-            _redName.Font = new Font("Segoe UI", 16, FontStyle.Bold);
+            _redName.Font = new Font("Segoe UI", 14, FontStyle.Bold);
             _redName.BackColor = Color.FromArgb(160, 0, 0);
             _redName.ForeColor = Color.White;
             _redName.TextAlign = HorizontalAlignment.Center;
             _redName.Dock = DockStyle.Fill;
 
             _blueName.BorderStyle = BorderStyle.None;
-            _blueName.Font = new Font("Segoe UI", 16, FontStyle.Bold);
+            _blueName.Font = new Font("Segoe UI", 14, FontStyle.Bold);
             _blueName.BackColor = Color.FromArgb(0, 0, 160);
             _blueName.ForeColor = Color.White;
             _blueName.TextAlign = HorizontalAlignment.Center;
             _blueName.Dock = DockStyle.Fill;
+
+            // ── Шлемы ──
+            _redHelmet.Dock = DockStyle.Fill;
+            _redHelmet.SetRed(true);
+            _blueHelmet.Dock = DockStyle.Fill;
+            _blueHelmet.SetRed(false);
 
             // ── Кнопки ──
             _btnMain.Text = "▶ Пуск";
@@ -140,13 +135,6 @@ namespace RefereeApp
             _btnMain.BackColor = Color.White;
             _btnMain.ForeColor = Color.Black;
             _btnMain.Click += (s, e) => OnMainButton();
-
-            _btnPause.Text = "⏸";
-            _btnPause.Font = new Font("Segoe UI", 14, FontStyle.Bold);
-            _btnPause.Dock = DockStyle.Fill;
-            _btnPause.BackColor = Color.White;
-            _btnPause.ForeColor = Color.Black;
-            _btnPause.Click += (s, e) => TogglePause();
 
             _btnGong.Text = "🔔 Гонг";
             _btnGong.Font = new Font("Segoe UI", 11);
@@ -178,7 +166,7 @@ namespace RefereeApp
             _btnStopMed.Visible = false;
             _btnStopMed.Click += (s, e) => StopMedPause();
 
-            _btnAbort.Text = "✖ Прервать";
+            _btnAbort.Text = "✖ Прервать встречу";
             _btnAbort.Font = new Font("Segoe UI", 12);
             _btnAbort.Dock = DockStyle.Fill;
             _btnAbort.BackColor = Color.White;
@@ -203,27 +191,22 @@ namespace RefereeApp
             };
             _btnSettings.Click += (s, e) => OpenSettings();
 
-            _btnImport.Text = "📥 Импорт";
-            _btnImport.Font = new Font("Segoe UI", 9);
-            _btnImport.Dock = DockStyle.Fill;
-            _btnImport.BackColor = Color.FromArgb(0, 105, 92);
-            _btnImport.ForeColor = Color.White;
-            _btnImport.Click += (s, e) => ImportParticipants();
-
             _chkRedDq.Text = "Дисквал.";
             _chkRedDq.Font = new Font("Segoe UI", 10);
             _chkRedDq.Dock = DockStyle.Fill;
-            _chkRedDq.TextAlign = ContentAlignment.MiddleCenter;
+            _chkRedDq.TextAlign = ContentAlignment.MiddleLeft;
             _chkRedDq.BackColor = Color.FromArgb(40, 0, 0);
             _chkRedDq.ForeColor = Color.FromArgb(255, 82, 82);
+            _chkRedDq.Margin = new Padding(2);
             _chkRedDq.CheckedChanged += (s, e) => { _redDq = _chkRedDq.Checked; };
 
             _chkBlueDq.Text = "Дисквал.";
             _chkBlueDq.Font = new Font("Segoe UI", 10);
             _chkBlueDq.Dock = DockStyle.Fill;
-            _chkBlueDq.TextAlign = ContentAlignment.MiddleCenter;
+            _chkBlueDq.TextAlign = ContentAlignment.MiddleRight;
             _chkBlueDq.BackColor = Color.FromArgb(0, 0, 40);
             _chkBlueDq.ForeColor = Color.FromArgb(66, 165, 245);
+            _chkBlueDq.Margin = new Padding(2);
             _chkBlueDq.CheckedChanged += (s, e) => { _blueDq = _chkBlueDq.Checked; };
 
             _serialStatus.Font = new Font("Segoe UI", 9);
@@ -248,7 +231,7 @@ namespace RefereeApp
 
             // ── Центральный блок: РАУНД / ВРЕМЯ ──
             _roundLabel.Font = new Font("Segoe UI", 14, FontStyle.Bold);
-            _roundLabel.ForeColor = Color.Gold;
+            _roundLabel.ForeColor = Color.Lime;
             _roundLabel.TextAlign = ContentAlignment.MiddleCenter;
             _roundLabel.Text = "РАУНД";
             _roundLabel.Dock = DockStyle.Fill;
@@ -259,6 +242,7 @@ namespace RefereeApp
             _timerLabel.Text = "02:00";
             _timerLabel.Dock = DockStyle.Fill;
 
+            // ── Большой общий счёт (красный | синий) ──
             _redBig.Font = new Font("Segoe UI", 72, FontStyle.Bold);
             _redBig.BackColor = Color.FromArgb(198, 0, 0);
             _redBig.ForeColor = Color.White;
@@ -285,27 +269,11 @@ namespace RefereeApp
             _trophyBlue.Dock = DockStyle.Fill;
             _trophyBlue.TextAlign = ContentAlignment.MiddleCenter;
 
-            // ── Судейские ячейки (4 судьи × красный/синий) ──
-            for (int i = 0; i < 4; i++)
+            // ── Судейские ячейки (2 судьи × красный/синий) ──
+            for (int i = 0; i < 2; i++)
             {
-                _judgeRed[i] = new ScLabel
-                {
-                    Font = new Font("Segoe UI", 18, FontStyle.Bold),
-                    BackColor = Color.FromArgb(204, 0, 0),
-                    ForeColor = Color.White,
-                    TextAlign = ContentAlignment.MiddleCenter,
-                    Text = "0",
-                    Dock = DockStyle.Fill
-                };
-                _judgeBlue[i] = new ScLabel
-                {
-                    Font = new Font("Segoe UI", 18, FontStyle.Bold),
-                    BackColor = Color.FromArgb(0, 0, 204),
-                    ForeColor = Color.White,
-                    TextAlign = ContentAlignment.MiddleCenter,
-                    Text = "0",
-                    Dock = DockStyle.Fill
-                };
+                _judgeRed[i] = MakeJudgeScore(i, 0, Color.FromArgb(204, 0, 0), i + 1);
+                _judgeBlue[i] = MakeJudgeScore(i, 1, Color.FromArgb(0, 0, 204), i + 3);
                 _judgeNote[i] = new ScLabel
                 {
                     Font = new Font("Segoe UI", 10, FontStyle.Bold),
@@ -314,10 +282,18 @@ namespace RefereeApp
                     TextAlign = ContentAlignment.MiddleCenter,
                     Dock = DockStyle.Fill
                 };
+                _judgeNoteBlue[i] = new ScLabel
+                {
+                    Font = new Font("Segoe UI", 10, FontStyle.Bold),
+                    ForeColor = Color.White,
+                    Text = "Судья " + (i + 3),
+                    TextAlign = ContentAlignment.MiddleCenter,
+                    Dock = DockStyle.Fill
+                };
             }
 
-            // ── Счётчики (замечания / предупреждения / зачётный удар) ──
-            for (int i = 0; i < 3; i++)
+            // ── Счётчики (замечания / предупреждения) ──
+            for (int i = 0; i < 2; i++)
             {
                 _redCounters[i] = new ScLabel
                 {
@@ -339,146 +315,146 @@ namespace RefereeApp
                 };
             }
 
-            // Подписи строк счётчиков (зачётный удар / замечания / предупреждения)
-            string[] rowNames = { "Зачётный удар", "Замечания", "Предупр." };
-            for (int i = 0; i < 3; i++)
+        // ── Собираем сетку ──
+        var root = new TableLayoutPanel
             {
+                Dock = DockStyle.Fill,
+                ColumnCount = 3,
+                RowCount = 8,
+                BackColor = Color.Black,
+                Padding = new Padding(8)
+            };
+            // 3 колонки: [Судьи 1-2 (красные, слева) | Центр (имена, шлемы, время, счет) | Судьи 3-4 (синие, справа)]
+            root.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 30f)); // 0: красные
+            root.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 40f)); // 1: центр
+            root.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 30f)); // 2: синие
+
+            // Фиксированные высоты строк (8 строк):
+            // 0: имена, 1: шлемы+раунд/время, 2: большой счёт, 3-4: судьи, 5: кнопки-1, 6: кнопки-2, 7: низ
+            float[] rowH = { 40f, 60f, 70f, 60f, 60f, 55f, 55f, 30f };
+            for (int i = 0; i < 8; i++)
+                root.RowStyles.Add(new RowStyle(SizeType.Absolute, rowH[i]));
+
+            // Строка 0: имена бойцов
+            root.Controls.Add(_redName, 0, 0);
+            root.Controls.Add(_blueName, 2, 0);
+
+            // Строка 1: шлемы + РАУНД/ВРЕМЯ в центре
+            var centerRow1 = new TableLayoutPanel
+            {
+                Dock = DockStyle.Fill,
+                ColumnCount = 3,
+                RowCount = 1,
+                BackColor = Color.Black
+            };
+            centerRow1.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 50f));
+            centerRow1.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f));
+            centerRow1.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 50f));
+
+            // Шлемы
+            _redHelmet.Dock = DockStyle.Fill;
+            _blueHelmet.Dock = DockStyle.Fill;
+
+            // РАУНД / ВРЕМЯ
+            var roundPanel = new TableLayoutPanel
+            {
+                Dock = DockStyle.Fill,
+                ColumnCount = 1,
+                RowCount = 2,
+                BackColor = Color.Black
+            };
+            roundPanel.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f));
+            roundPanel.RowStyles.Add(new RowStyle(SizeType.Absolute, 20f));
+            roundPanel.RowStyles.Add(new RowStyle(SizeType.Percent, 100f));
+            roundPanel.Controls.Add(_roundLabel, 0, 0);
+            roundPanel.Controls.Add(_timerLabel, 0, 1);
+
+            centerRow1.Controls.Add(_redHelmet, 0, 0);
+            centerRow1.Controls.Add(roundPanel, 1, 0);
+            centerRow1.Controls.Add(_blueHelmet, 2, 0);
+            root.Controls.Add(centerRow1, 1, 1);
+
+            // Строка 2: большой счёт (красный | синий)
+            var bigScorePanel = new TableLayoutPanel
+            {
+                Dock = DockStyle.Fill,
+                ColumnCount = 2,
+                RowCount = 1,
+                BackColor = Color.Black
+            };
+            bigScorePanel.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50f));
+            bigScorePanel.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50f));
+            bigScorePanel.Controls.Add(_redBig, 0, 0);
+            bigScorePanel.Controls.Add(_blueBig, 1, 0);
+            root.Controls.Add(bigScorePanel, 0, 2);
+            root.SetColumnSpan(bigScorePanel, 3);
+
+            // Строки 3–4: судьи / счётчики (с ручной оценкой +/−)
+            // Судьи 1 и 2 — красные (слева), судьи 3 и 4 — синие (справа)
+            // Красные: judge 0 = судья 1, judge 1 = судья 2
+            // Синие: judge 0 = судья 3, judge 1 = судья 4
+            for (int j = 0; j < 2; j++)
+            {
+                int row = 3 + j;
+                // Подпись судьи (левая) — красные судьи 1-2 в колонке 0, синие 3-4 в колонке 2
+                root.Controls.Add(_judgeNote[j], 0, row);
+                root.Controls.Add(_judgeNoteBlue[j], 2, row);
+
+                // Красный счёт судьи (judges 0-1)
+                var redJudgePanel = MakeJudgePanel(j, 0, _judgeRed[j]);
+                _manualJudge[j, 0] = redJudgePanel.btnManual;
+                root.Controls.Add(redJudgePanel.panel, 1, row);
+
+                // Центр: счётчики для строк 0 и 1 (замечания, предупреждения)
+                var centerPanel = new TableLayoutPanel
+                {
+                    Dock = DockStyle.Fill,
+                    ColumnCount = 1,
+                    RowCount = 2,
+                    BackColor = Color.Black
+                };
+                centerPanel.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f));
+                centerPanel.RowStyles.Add(new RowStyle(SizeType.Absolute, 18f));
+                centerPanel.RowStyles.Add(new RowStyle(SizeType.Percent, 100f));
+
                 var capLabel = new ScLabel
                 {
                     Font = new Font("Segoe UI", 9, FontStyle.Bold),
                     ForeColor = Color.White,
-                    Text = rowNames[i],
+                    Text = j == 0 ? "Замечания" : "Предупр.",
                     Dock = DockStyle.Fill,
                     TextAlign = ContentAlignment.MiddleCenter
                 };
-                _rowCapLabels.Add(capLabel);
-            }
+                centerPanel.Controls.Add(capLabel, 0, 0);
 
-            // ── Собираем сетку ──
-            var root = new TableLayoutPanel
-            {
-                Dock = DockStyle.Fill,
-                ColumnCount = 5,
-                RowCount = 10,
-                BackColor = Color.Black,
-                Padding = new Padding(8)
-            };
-            // 5 колонок: [Судья-подпись (лев) | Красный | Центр (подписи/счётчики) | Синий | Дисквал/статус (прав)]
-            root.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 80f));   // 0: подписи судей + «Донг №1»
-            root.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 22f));  // 1: красные счёты
-            root.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 32f));  // 2: центр
-            root.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 22f));  // 3: синие счёты
-            root.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 120f)); // 4: дисквал/статус
-
-            // Фиксированные высоты строк (10 строк):
-            // 0: имена, 1: раунд/время, 2: большой счёт, 3-6: судьи, 7: кнопки-1, 8: кнопки-2, 9: низ
-            float[] rowH = { 40f, 70f, 80f, 45f, 45f, 45f, 45f, 50f, 50f, 30f };
-            for (int i = 0; i < 10; i++)
-                root.RowStyles.Add(new RowStyle(SizeType.Absolute, rowH[i]));
-
-            // Строка 0: имена бойцов (центр)
-            root.Controls.Add(_redName, 1, 0);
-            root.Controls.Add(_blueName, 3, 0);
-
-            // Строка 1: РАУНД / ВРЕМЯ
-            var roundPanel = new TableLayoutPanel
-            {
-                Dock = DockStyle.Fill,
-                ColumnCount = 2,
-                RowCount = 2,
-                BackColor = Color.Black
-            };
-            roundPanel.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 40f));
-            roundPanel.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 60f));
-            roundPanel.RowStyles.Add(new RowStyle(SizeType.Absolute, 20f));
-            roundPanel.RowStyles.Add(new RowStyle(SizeType.Percent, 100f));
-            roundPanel.Controls.Add(_roundLabel, 0, 0);
-            roundPanel.SetColumnSpan(_roundLabel, 2);
-            roundPanel.Controls.Add(_timerLabel, 0, 1);
-            roundPanel.SetColumnSpan(_timerLabel, 2);
-            root.Controls.Add(roundPanel, 1, 1);
-            root.SetColumnSpan(roundPanel, 3);
-
-            // Строка 2: большой счёт (красный | синий)
-            root.Controls.Add(_redBig, 1, 2);
-            root.Controls.Add(_blueBig, 3, 2);
-
-            // Строки 3–6: судьи / счётчики (с ручной оценкой +/−)
-            for (int j = 0; j < 4; j++)
-            {
-                int row = 3 + j;
-                // Подпись судьи (левая)
-                root.Controls.Add(_judgeNote[j], 0, row);
-
-                // Красный счёт судьи + кнопки +/− и ручной ввод
-                var redJudgePanel = MakeJudgePanel(j, 0, _judgeRed[j]);
-                _judgeMinus[j, 0] = redJudgePanel.btnMinus;
-                _judgePlus[j, 0] = redJudgePanel.btnPlus;
-                _manualJudge[j, 0] = redJudgePanel.btnManual;
-                root.Controls.Add(redJudgePanel.panel, 1, row);
-
-                // Центр: подпись строки сверху, счётчики с кнопками снизу
-                // Судьи 0–3 = 4 строки; подписи счётчиков 0–2 на первых трёх строках
-                if (j < 3)
+                var pairPanel = new TableLayoutPanel
                 {
-                    var centerPanel = new TableLayoutPanel
-                    {
-                        Dock = DockStyle.Fill,
-                        ColumnCount = 1,
-                        RowCount = 2,
-                        BackColor = Color.Black
-                    };
-                    centerPanel.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f));
-                    centerPanel.RowStyles.Add(new RowStyle(SizeType.Absolute, 18f));
-                    centerPanel.RowStyles.Add(new RowStyle(SizeType.Percent, 100f));
+                    Dock = DockStyle.Fill,
+                    ColumnCount = 2,
+                    RowCount = 1,
+                    BackColor = Color.Black
+                };
+                pairPanel.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50f));
+                pairPanel.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50f));
 
-                    centerPanel.Controls.Add(_rowCapLabels[j], 0, 0);
+                var redCntPanel = MakeCounterPanel(j, 0, _redCounters[j]);
+                _manualCounter[j, 0] = redCntPanel.btnManual;
+                var blueCntPanel = MakeCounterPanel(j, 1, _blueCounters[j]);
+                _manualCounter[j, 1] = blueCntPanel.btnManual;
 
-                    var pairPanel = new TableLayoutPanel
-                    {
-                        Dock = DockStyle.Fill,
-                        ColumnCount = 2,
-                        RowCount = 1,
-                        BackColor = Color.Black
-                    };
-                    pairPanel.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50f));
-                    pairPanel.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50f));
+                pairPanel.Controls.Add(redCntPanel.panel, 0, 0);
+                pairPanel.Controls.Add(blueCntPanel.panel, 1, 0);
+                centerPanel.Controls.Add(pairPanel, 0, 1);
 
-                    var redCntPanel = MakeCounterPanel(j, 0, _redCounters[j]);
-                    _cntMinus[j, 0] = redCntPanel.btnMinus;
-                    _cntPlus[j, 0] = redCntPanel.btnPlus;
-                    _manualCounter[j, 0] = redCntPanel.btnManual;
-                    var blueCntPanel = MakeCounterPanel(j, 1, _blueCounters[j]);
-                    _cntMinus[j, 1] = blueCntPanel.btnMinus;
-                    _cntPlus[j, 1] = blueCntPanel.btnPlus;
-                    _manualCounter[j, 1] = blueCntPanel.btnManual;
+                root.Controls.Add(centerPanel, 1, row);
 
-                    pairPanel.Controls.Add(redCntPanel.panel, 0, 0);
-                    pairPanel.Controls.Add(blueCntPanel.panel, 1, 0);
-                    centerPanel.Controls.Add(pairPanel, 0, 1);
-
-                    root.Controls.Add(centerPanel, 2, row);
-                }
-                else
-                {
-                    // Четвёртая строка судей — центр пустой (чёрный)
-                    var emptyCenter = new Panel
-                    {
-                        Dock = DockStyle.Fill,
-                        BackColor = Color.Black
-                    };
-                    root.Controls.Add(emptyCenter, 2, row);
-                }
-
-                // Синий счёт судьи + кнопки +/− и ручной ввод
+                // Синий счёт судьи (judges 0-1)
                 var blueJudgePanel = MakeJudgePanel(j, 1, _judgeBlue[j]);
-                _judgeMinus[j, 1] = blueJudgePanel.btnMinus;
-                _judgePlus[j, 1] = blueJudgePanel.btnPlus;
                 _manualJudge[j, 1] = blueJudgePanel.btnManual;
-                root.Controls.Add(blueJudgePanel.panel, 4, row);
+                root.Controls.Add(blueJudgePanel.panel, 1, row);
             }
 
-            // Строка 7: Гонг | Мед-К | Мед-С | Стоп-мед | Контроллер | Настройка
+            // Строка 5: Мед-К | Дисквал-К | Стоп-мед | Контроллер | Дисквал-С | Мед-С
             var btnRow1 = new TableLayoutPanel
             {
                 Dock = DockStyle.Fill,
@@ -488,47 +464,33 @@ namespace RefereeApp
             };
             for (int c = 0; c < 6; c++)
                 btnRow1.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 16.6f));
-            btnRow1.Controls.Add(_btnGong, 0, 0);
-            btnRow1.Controls.Add(_btnMedRed, 1, 0);
-            btnRow1.Controls.Add(_btnMedBlue, 2, 0);
-            btnRow1.Controls.Add(_btnStopMed, 3, 0);
-            btnRow1.Controls.Add(_btnRescan, 4, 0);
-            if (_btnSettings != null)
-                btnRow1.Controls.Add(_btnSettings, 5, 0);
-            root.Controls.Add(btnRow1, 0, 7);
-            root.SetColumnSpan(btnRow1, 5);
+            btnRow1.Controls.Add(_btnMedRed, 0, 0);
+            btnRow1.Controls.Add(_chkRedDq, 1, 0);
+            btnRow1.Controls.Add(_btnStopMed, 2, 0);
+            btnRow1.Controls.Add(_btnRescan, 3, 0);
+            btnRow1.Controls.Add(_chkBlueDq, 4, 0);
+            btnRow1.Controls.Add(_btnMedBlue, 5, 0);
+            root.Controls.Add(btnRow1, 0, 5);
+            root.SetColumnSpan(btnRow1, 3);
 
-            // Строка 8: Пуск/Пауза (stack) | Дисквал-К | Дисквал-С | Импорт | Прервать
+            // Строка 6: Гонг | Пуск (center, large) | Прервать встречу
             var btnRow2 = new TableLayoutPanel
             {
                 Dock = DockStyle.Fill,
-                ColumnCount = 5,
+                ColumnCount = 3,
                 RowCount = 1,
                 BackColor = Color.Black
             };
-            for (int c = 0; c < 5; c++)
-                btnRow2.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 20f));
-            var pauseStack = new TableLayoutPanel
-            {
-                Dock = DockStyle.Fill,
-                ColumnCount = 1,
-                RowCount = 2,
-                BackColor = Color.Black
-            };
-            pauseStack.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f));
-            pauseStack.RowStyles.Add(new RowStyle(SizeType.Percent, 50f));
-            pauseStack.RowStyles.Add(new RowStyle(SizeType.Percent, 50f));
-            pauseStack.Controls.Add(_btnPause, 0, 0);
-            pauseStack.Controls.Add(_btnMain, 0, 1);
-            btnRow2.Controls.Add(pauseStack, 0, 0);
-            btnRow2.Controls.Add(_chkRedDq, 1, 0);
-            btnRow2.Controls.Add(_chkBlueDq, 2, 0);
-            btnRow2.Controls.Add(_btnImport, 3, 0);
-            btnRow2.Controls.Add(_btnAbort, 4, 0);
-            root.Controls.Add(btnRow2, 0, 8);
-            root.SetColumnSpan(btnRow2, 5);
+            btnRow2.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 25f));
+            btnRow2.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50f));
+            btnRow2.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 25f));
+            btnRow2.Controls.Add(_btnGong, 0, 0);
+            btnRow2.Controls.Add(_btnMain, 1, 0);
+            btnRow2.Controls.Add(_btnAbort, 2, 0);
+            root.Controls.Add(btnRow2, 0, 6);
+            root.SetColumnSpan(btnRow2, 3);
 
-            // Строка 9: низ (Донг + дата + статус контроллера)
+            // Строка 7: низ (Донг + дата + статус контроллера)
             var bottomRow = new TableLayoutPanel
             {
                 Dock = DockStyle.Fill,
@@ -542,8 +504,8 @@ namespace RefereeApp
             bottomRow.Controls.Add(_dojangLabel, 0, 0);
             bottomRow.Controls.Add(_clockLabel, 1, 0);
             bottomRow.Controls.Add(_serialStatus, 2, 0);
-            root.Controls.Add(bottomRow, 0, 9);
-            root.SetColumnSpan(bottomRow, 5);
+            root.Controls.Add(bottomRow, 0, 7);
+            root.SetColumnSpan(bottomRow, 3);
 
             Controls.Add(root);
 
@@ -804,7 +766,7 @@ namespace RefereeApp
             {
                 if (_roundNum < 3) _roundNum++;
                 _roundFinished = false;
-                for (int i = 0; i < 4; i++)
+                for (int i = 0; i < 2; i++)
                 {
                     _judgeScores[i, 0] = 0;
                     _judgeScores[i, 1] = 0;
@@ -900,17 +862,15 @@ namespace RefereeApp
 
         private void ResetMatch()
         {
-            for (int i = 0; i < 4; i++)
+            for (int i = 0; i < 2; i++)
             {
                 _judgeScores[i, 0] = 0;
                 _judgeScores[i, 1] = 0;
             }
             _redVotes = 0;
             _blueVotes = 0;
-            _redNotes = 0;
-            _blueNotes = 0;
-            _redWarns = 0;
-            _blueWarns = 0;
+            _redCnt = new int[2];
+            _blueCnt = new int[2];
             _redDq = false;
             _blueDq = false;
             _chkRedDq.Checked = false;
@@ -925,7 +885,7 @@ namespace RefereeApp
         {
             _redVotes = 0;
             _blueVotes = 0;
-            for (int i = 0; i < 4; i++)
+            for (int i = 0; i < 2; i++)
             {
                 if (_judgeScores[i, 0] > _judgeScores[i, 1]) _redVotes++;
                 else if (_judgeScores[i, 1] > _judgeScores[i, 0]) _blueVotes++;
@@ -958,15 +918,12 @@ namespace RefereeApp
             _redBig.Text = _redVotes.ToString();
             _blueBig.Text = _blueVotes.ToString();
 
-            // Счётчики: зачётные удары = сумма очков судей, замечания/предупреждения — свои счётчики
-            _redCounters[0].Text = _redNotes.ToString();   // зачётный удар (красные)
-            _blueCounters[0].Text = _blueNotes.ToString();
-            _redCounters[1].Text = _redWarns.ToString();  // замечания
-            _blueCounters[1].Text = _blueWarns.ToString();
-            _redCounters[2].Text = _redCnt[2].ToString();
-            _blueCounters[2].Text = _blueCnt[2].ToString();
+            _redCounters[0].Text = _redCnt[0].ToString();   // замечания (красные)
+            _blueCounters[0].Text = _blueCnt[0].ToString();
+            _redCounters[1].Text = _redCnt[1].ToString();   // предупреждения
+            _blueCounters[1].Text = _blueCnt[1].ToString();
 
-            for (int i = 0; i < 4; i++)
+            for (int i = 0; i < 2; i++)
             {
                 _judgeRed[i].Text = _judgeScores[i, 0].ToString();
                 _judgeBlue[i].Text = _judgeScores[i, 1].ToString();
@@ -1004,7 +961,7 @@ namespace RefereeApp
 
         private void JudgeHit(int judgeIdx, int side, int delta)
         {
-            if (judgeIdx < 0 || judgeIdx >= 4) return;
+            if (judgeIdx < 0 || judgeIdx >= 2) return;
             _judgeScores[judgeIdx, side] += delta;
             if (_judgeScores[judgeIdx, side] < 0) _judgeScores[judgeIdx, side] = 0;
             RecomputeVotes();
@@ -1019,7 +976,7 @@ namespace RefereeApp
 
         private void JudgeSet(int judgeIdx, int side, int newValue)
         {
-            if (judgeIdx < 0 || judgeIdx >= 4) return;
+            if (judgeIdx < 0 || judgeIdx >= 2) return;
             int delta = newValue - _judgeScores[judgeIdx, side];
             _judgeScores[judgeIdx, side] = newValue;
             if (_judgeScores[judgeIdx, side] < 0) _judgeScores[judgeIdx, side] = 0;
@@ -1036,7 +993,7 @@ namespace RefereeApp
 
         private void SetCounter(int counterIdx, int side, int newValue)
         {
-            if (counterIdx < 0 || counterIdx > 2) return;
+            if (counterIdx < 0 || counterIdx > 1) return;
             int old = side == 0 ? _redCnt[counterIdx] : _blueCnt[counterIdx];
             int delta = newValue - old;
             if (side == 0)
@@ -1262,9 +1219,44 @@ namespace RefereeApp
         private struct JudgePanel
         {
             public TableLayoutPanel panel;
-            public ScButton btnMinus;
-            public ScButton btnPlus;
+            public ScButton? btnMinus;
+            public ScButton? btnPlus;
             public ManualScoreDialog btnManual;
+        }
+
+        private ScLabel MakeJudgeScore(int judge, int side, Color backColor, int displayIndex)
+        {
+            var score = new ScLabel
+            {
+                Font = new Font("Segoe UI", 28, FontStyle.Bold),
+                BackColor = backColor,
+                ForeColor = Color.White,
+                TextAlign = ContentAlignment.MiddleCenter,
+                Text = "0",
+                Dock = DockStyle.Fill
+            };
+            // Ctrl + ЛКМ = +1, Ctrl + ПКМ = -1
+            score.MouseDown += (s, e) =>
+            {
+                if ((Control.ModifierKeys & Keys.Control) == Keys.Control)
+                {
+                    int delta = e.Button == MouseButtons.Left ? 1 : -1;
+                    JudgeHit(judge, side, delta);
+                }
+            };
+            // Обычный клик — открыть ручной ввод
+            score.MouseClick += (s, e) =>
+            {
+                if ((Control.ModifierKeys & Keys.Control) != Keys.Control)
+                {
+                    var dlg = new ManualScoreDialog(
+                        $"Судья {displayIndex} ({(side == 0 ? "Красный" : "Синий")})",
+                        _judgeScores[judge, side], 0, 99);
+                    dlg.OkClicked += (_, newValue) => JudgeSet(judge, side, newValue);
+                    dlg.Show(this);
+                }
+            };
+            return score;
         }
 
         private JudgePanel MakeJudgePanel(int judge, int side, ScLabel scoreLabel)
@@ -1272,20 +1264,16 @@ namespace RefereeApp
             var p = new TableLayoutPanel
             {
                 Dock = DockStyle.Fill,
-                ColumnCount = 4,
-                RowCount = 1,
+                ColumnCount = 1,
+                RowCount = 2,
                 BackColor = Color.Black
             };
-            p.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 20f));
-            p.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 40f));
-            p.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 20f));
-            p.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 20f));
+            p.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f));
+            p.RowStyles.Add(new RowStyle(SizeType.Percent, 40f));
+            p.RowStyles.Add(new RowStyle(SizeType.Percent, 60f));
             scoreLabel.Dock = DockStyle.Fill;
 
-            var btnM = MakeStepBtn("−", () => JudgeHit(judge, side, -1));
-            var btnP = MakeStepBtn("+", () => JudgeHit(judge, side, 1));
-
-            string title = $"Судья {judge + 1} ({(side == 0 ? "Красный" : "Синий")})";
+            string title = $"Судья {(side == 0 ? judge + 1 : judge + 3)} ({(side == 0 ? "Красный" : "Синий")})";
             int initial = _judgeScores[judge, side];
             var dlg = new ManualScoreDialog(title, initial, 0, 99);
             dlg.OkClicked += (_, newValue) =>
@@ -1295,8 +1283,8 @@ namespace RefereeApp
 
             var btnManual = new ScButton
             {
-                Text = "⌨",
-                Font = new Font("Segoe UI", 12, FontStyle.Bold),
+                Text = "⌨ Ручной ввод",
+                Font = new Font("Segoe UI", 9, FontStyle.Bold),
                 Dock = DockStyle.Fill,
                 BackColor = Color.FromArgb(40, 80, 120),
                 ForeColor = Color.White,
@@ -1311,18 +1299,16 @@ namespace RefereeApp
                 dlg.Show(this);
             };
 
-            p.Controls.Add(btnM, 0, 0);
-            p.Controls.Add(scoreLabel, 1, 0);
-            p.Controls.Add(btnP, 2, 0);
-            p.Controls.Add(btnManual, 3, 0);
-            return new JudgePanel { panel = p, btnMinus = btnM, btnPlus = btnP, btnManual = dlg };
+            p.Controls.Add(scoreLabel, 0, 0);
+            p.Controls.Add(btnManual, 0, 1);
+            return new JudgePanel { panel = p, btnMinus = null, btnPlus = null, btnManual = dlg };
         }
 
         private struct CounterPanel
         {
             public TableLayoutPanel panel;
-            public ScButton btnMinus;
-            public ScButton btnPlus;
+            public ScButton? btnMinus;
+            public ScButton? btnPlus;
             public ManualScoreDialog btnManual;
         }
 
@@ -1331,20 +1317,39 @@ namespace RefereeApp
             var p = new TableLayoutPanel
             {
                 Dock = DockStyle.Fill,
-                ColumnCount = 4,
-                RowCount = 1,
+                ColumnCount = 1,
+                RowCount = 2,
                 BackColor = Color.Black
             };
-            p.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 20f));
-            p.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 40f));
-            p.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 20f));
-            p.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 20f));
+            p.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f));
+            p.RowStyles.Add(new RowStyle(SizeType.Percent, 40f));
+            p.RowStyles.Add(new RowStyle(SizeType.Percent, 60f));
             counterLabel.Dock = DockStyle.Fill;
 
-            var btnM = MakeStepBtn("−", () => StepCounter(counterIdx, side, -1));
-            var btnP = MakeStepBtn("+", () => StepCounter(counterIdx, side, 1));
+            // Ctrl + ЛКМ = +1, Ctrl + ПКМ = -1
+            counterLabel.MouseDown += (s, e) =>
+            {
+                if ((Control.ModifierKeys & Keys.Control) == Keys.Control)
+                {
+                    int delta = e.Button == MouseButtons.Left ? 1 : -1;
+                    StepCounter(counterIdx, side, delta);
+                }
+            };
+            // Обычный клик — открыть ручной ввод
+            counterLabel.MouseClick += (s, e) =>
+            {
+                if ((Control.ModifierKeys & Keys.Control) != Keys.Control)
+                {
+                    string[] rowNames = { "Замечания", "Предупр." };
+                    var dlg = new ManualScoreDialog(
+                        rowNames[counterIdx] + " (" + (side == 0 ? "Красный" : "Синий") + ")",
+                        side == 0 ? _redCnt[counterIdx] : _blueCnt[counterIdx], 0, 99);
+                    dlg.OkClicked += (_, newValue) => SetCounter(counterIdx, side, newValue);
+                    dlg.Show(this);
+                }
+            };
 
-            string[] rowNames = { "Зачётный удар", "Замечания", "Предупр." };
+            string[] rowNames = { "Замечания", "Предупр." };
             string title = rowNames[counterIdx] + " (" + (side == 0 ? "Красный" : "Синий") + ")";
             int initial = side == 0 ? _redCnt[counterIdx] : _blueCnt[counterIdx];
             var dlg = new ManualScoreDialog(title, initial, 0, 99);
@@ -1355,8 +1360,8 @@ namespace RefereeApp
 
             var btnManual = new ScButton
             {
-                Text = "⌨",
-                Font = new Font("Segoe UI", 12, FontStyle.Bold),
+                Text = "⌨ Ручной ввод",
+                Font = new Font("Segoe UI", 9, FontStyle.Bold),
                 Dock = DockStyle.Fill,
                 BackColor = Color.FromArgb(40, 80, 120),
                 ForeColor = Color.White,
@@ -1371,16 +1376,14 @@ namespace RefereeApp
                 dlg.Show(this);
             };
 
-            p.Controls.Add(btnM, 0, 0);
-            p.Controls.Add(counterLabel, 1, 0);
-            p.Controls.Add(btnP, 2, 0);
-            p.Controls.Add(btnManual, 3, 0);
-            return new CounterPanel { panel = p, btnMinus = btnM, btnPlus = btnP, btnManual = dlg };
+            p.Controls.Add(counterLabel, 0, 0);
+            p.Controls.Add(btnManual, 0, 1);
+            return new CounterPanel { panel = p, btnMinus = null, btnPlus = null, btnManual = dlg };
         }
 
         private void StepCounter(int counterIdx, int side, int delta)
         {
-            if (counterIdx < 0 || counterIdx > 2) return;
+            if (counterIdx < 0 || counterIdx > 1) return;
             if (side == 0)
             {
                 _redCnt[counterIdx] += delta;

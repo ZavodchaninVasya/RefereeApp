@@ -8,6 +8,7 @@
     <Nullable>enable</Nullable>
     <SelfContained>true</SelfContained>
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <NoWarn>WFO1000</NoWarn>
   </PropertyGroup>
 
   <ItemGroup>
