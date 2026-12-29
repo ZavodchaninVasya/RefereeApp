@@ -1,0 +1,23 @@
+# .NET
+bin/
+obj/
+publish/
+publish_optimized/
+*.user
+
+# Build artifacts
+*.dll
+*.pdb
+!publish_optimized/RefereeApp.dll
+!publish_optimized/RefereeApp.exe
+
+# IDE
+.vs/
+.vscode/
+.idea/
+
+# Screenshot/scratch
+ui_*.png
+
+# Logs
+*.log
