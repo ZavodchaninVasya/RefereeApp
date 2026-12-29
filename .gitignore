@@ -21,3 +21,6 @@ ui_*.png
 
 # Logs
 *.log
+
+# App data
+RefereeApp_score_history.csv

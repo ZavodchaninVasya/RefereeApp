@@ -90,9 +90,11 @@ namespace RefereeApp
         private int[,] _judgeScores = new int[4, 2];
 
         private List<Dictionary<string, string>> _participants = new();
+        private ScoreHistoryLogger _historyLogger;
 
         public RefereeForm()
         {
+            _historyLogger = new ScoreHistoryLogger();
             InitUI();
             InitTimers();
             RefreshAll();
@@ -818,6 +820,7 @@ namespace RefereeApp
                 _trophyRed.ForeColor = Color.FromArgb(255, 82, 82);
                 _trophyRed.Visible = true;
                 _trophyBlue.Visible = false;
+                _historyLogger.Log(_redName.Text, _blueName.Text, _roundNum, "RoundWinner", "Red", 0, 0, "Winner");
             }
             else
             {
@@ -825,6 +828,7 @@ namespace RefereeApp
                 _trophyBlue.ForeColor = Color.FromArgb(66, 165, 245);
                 _trophyBlue.Visible = true;
                 _trophyRed.Visible = false;
+                _historyLogger.Log(_redName.Text, _blueName.Text, _roundNum, "RoundWinner", "Blue", 0, 0, "Winner");
             }
             MessageBox.Show($"Раунд {_roundNum}.\nПобедитель: {winner}\nСчёт: красный {_redVotes} : {_blueVotes} синий", "Победитель раунда");
             _roundFinished = false;
@@ -851,12 +855,14 @@ namespace RefereeApp
                 winner = _redName.Text;
                 _trophyRed.Visible = true;
                 _trophyBlue.Visible = false;
+                _historyLogger.Log(_redName.Text, _blueName.Text, _roundNum, "MatchWinner", "Red", 0, 0, "Winner");
             }
             else
             {
                 winner = _blueName.Text;
                 _trophyBlue.Visible = true;
                 _trophyRed.Visible = false;
+                _historyLogger.Log(_redName.Text, _blueName.Text, _roundNum, "MatchWinner", "Blue", 0, 0, "Winner");
             }
 
             MessageBox.Show($"Победитель: {winner}\nСчёт: красный {_redVotes} : {_blueVotes} синий", "Победитель");
@@ -988,6 +994,12 @@ namespace RefereeApp
             if (_judgeScores[judgeIdx, side] < 0) _judgeScores[judgeIdx, side] = 0;
             RecomputeVotes();
             RefreshAll();
+
+            string sideName = side == 0 ? "Red" : "Blue";
+            _historyLogger.Log(
+                _redName.Text, _blueName.Text, _roundNum,
+                "Judge" + (judgeIdx + 1), sideName, delta, _judgeScores[judgeIdx, side],
+                "JudgeHit");
         }
 
         private void ScanSerialPorts()
@@ -1254,11 +1266,17 @@ namespace RefereeApp
             {
                 _redCnt[counterIdx] += delta;
                 if (_redCnt[counterIdx] < 0) _redCnt[counterIdx] = 0;
+                _historyLogger.LogCounter(
+                    _redName.Text, _blueName.Text, _roundNum,
+                    counterIdx, "Red", delta, _redCnt[counterIdx], "StepCounter");
             }
             else
             {
                 _blueCnt[counterIdx] += delta;
                 if (_blueCnt[counterIdx] < 0) _blueCnt[counterIdx] = 0;
+                _historyLogger.LogCounter(
+                    _redName.Text, _blueName.Text, _roundNum,
+                    counterIdx, "Blue", delta, _blueCnt[counterIdx], "StepCounter");
             }
         }
 
@@ -1281,6 +1299,7 @@ namespace RefereeApp
 
         protected override void OnFormClosed(FormClosedEventArgs e)
         {
+            _historyLogger?.Close();
             if (_controller != null)
             {
                 try { _controller.Close(); _controller.Dispose(); } catch { }
