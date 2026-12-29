@@ -259,15 +259,15 @@ namespace RefereeApp
             _timerLabel.Text = "02:00";
             _timerLabel.Dock = DockStyle.Fill;
 
-            _redBig.Font = new Font("Segoe UI", 48, FontStyle.Bold);
-            _redBig.BackColor = Color.FromArgb(160, 0, 0);
+            _redBig.Font = new Font("Segoe UI", 72, FontStyle.Bold);
+            _redBig.BackColor = Color.FromArgb(198, 0, 0);
             _redBig.ForeColor = Color.White;
             _redBig.TextAlign = ContentAlignment.MiddleCenter;
             _redBig.Dock = DockStyle.Fill;
             _redBig.Text = "0";
 
-            _blueBig.Font = new Font("Segoe UI", 48, FontStyle.Bold);
-            _blueBig.BackColor = Color.FromArgb(0, 0, 160);
+            _blueBig.Font = new Font("Segoe UI", 72, FontStyle.Bold);
+            _blueBig.BackColor = Color.FromArgb(0, 0, 198);
             _blueBig.ForeColor = Color.White;
             _blueBig.TextAlign = ContentAlignment.MiddleCenter;
             _blueBig.Dock = DockStyle.Fill;
@@ -290,26 +290,26 @@ namespace RefereeApp
             {
                 _judgeRed[i] = new ScLabel
                 {
-                    Font = new Font("Segoe UI", 20, FontStyle.Bold),
-                    BackColor = Color.White,
-                    ForeColor = Color.Red,
+                    Font = new Font("Segoe UI", 18, FontStyle.Bold),
+                    BackColor = Color.FromArgb(204, 0, 0),
+                    ForeColor = Color.White,
                     TextAlign = ContentAlignment.MiddleCenter,
                     Text = "0",
                     Dock = DockStyle.Fill
                 };
                 _judgeBlue[i] = new ScLabel
                 {
-                    Font = new Font("Segoe UI", 20, FontStyle.Bold),
-                    BackColor = Color.White,
-                    ForeColor = Color.Blue,
+                    Font = new Font("Segoe UI", 18, FontStyle.Bold),
+                    BackColor = Color.FromArgb(0, 0, 204),
+                    ForeColor = Color.White,
                     TextAlign = ContentAlignment.MiddleCenter,
                     Text = "0",
                     Dock = DockStyle.Fill
                 };
                 _judgeNote[i] = new ScLabel
                 {
-                    Font = new Font("Segoe UI", 9),
-                    ForeColor = Color.Gray,
+                    Font = new Font("Segoe UI", 10, FontStyle.Bold),
+                    ForeColor = Color.White,
                     Text = "Судья " + (i + 1),
                     TextAlign = ContentAlignment.MiddleCenter,
                     Dock = DockStyle.Fill
@@ -321,18 +321,18 @@ namespace RefereeApp
             {
                 _redCounters[i] = new ScLabel
                 {
-                    Font = new Font("Segoe UI", 16, FontStyle.Bold),
-                    BackColor = Color.White,
-                    ForeColor = Color.Red,
+                    Font = new Font("Segoe UI", 14, FontStyle.Bold),
+                    BackColor = Color.FromArgb(204, 0, 0),
+                    ForeColor = Color.White,
                     TextAlign = ContentAlignment.MiddleCenter,
                     Text = "0",
                     Dock = DockStyle.Fill
                 };
                 _blueCounters[i] = new ScLabel
                 {
-                    Font = new Font("Segoe UI", 16, FontStyle.Bold),
-                    BackColor = Color.White,
-                    ForeColor = Color.Blue,
+                    Font = new Font("Segoe UI", 14, FontStyle.Bold),
+                    BackColor = Color.FromArgb(0, 0, 204),
+                    ForeColor = Color.White,
                     TextAlign = ContentAlignment.MiddleCenter,
                     Text = "0",
                     Dock = DockStyle.Fill
@@ -345,8 +345,8 @@ namespace RefereeApp
             {
                 var capLabel = new ScLabel
                 {
-                    Font = new Font("Segoe UI", 8, FontStyle.Bold),
-                    ForeColor = Color.Gray,
+                    Font = new Font("Segoe UI", 9, FontStyle.Bold),
+                    ForeColor = Color.White,
                     Text = rowNames[i],
                     Dock = DockStyle.Fill,
                     TextAlign = ContentAlignment.MiddleCenter
@@ -417,7 +417,8 @@ namespace RefereeApp
                 _manualJudge[j, 0] = redJudgePanel.btnManual;
                 root.Controls.Add(redJudgePanel.panel, 1, row);
 
-                // Центр: [подпись строки] сверху, [красный счётчик + кнопки | синий счётчик + кнопки] снизу
+                // Центр: подпись строки сверху, счётчики с кнопками снизу
+                // Судьи 0–3 = 4 строки; подписи счётчиков 0–2 на первых трёх строках
                 if (j < 3)
                 {
                     var centerPanel = new TableLayoutPanel
@@ -428,13 +429,11 @@ namespace RefereeApp
                         BackColor = Color.Black
                     };
                     centerPanel.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f));
-                    centerPanel.RowStyles.Add(new RowStyle(SizeType.Absolute, 14f));
+                    centerPanel.RowStyles.Add(new RowStyle(SizeType.Absolute, 18f));
                     centerPanel.RowStyles.Add(new RowStyle(SizeType.Percent, 100f));
 
-                    // Подпись строки (Зачётный удар / Замечания / Предупр.)
                     centerPanel.Controls.Add(_rowCapLabels[j], 0, 0);
 
-                    // Пара счётчиков: красный + кнопки | синий + кнопки
                     var pairPanel = new TableLayoutPanel
                     {
                         Dock = DockStyle.Fill,
@@ -459,6 +458,16 @@ namespace RefereeApp
                     centerPanel.Controls.Add(pairPanel, 0, 1);
 
                     root.Controls.Add(centerPanel, 2, row);
+                }
+                else
+                {
+                    // Четвёртая строка судей — центр пустой (чёрный)
+                    var emptyCenter = new Panel
+                    {
+                        Dock = DockStyle.Fill,
+                        BackColor = Color.Black
+                    };
+                    root.Controls.Add(emptyCenter, 2, row);
                 }
 
                 // Синий счёт судьи + кнопки +/− и ручной ввод
