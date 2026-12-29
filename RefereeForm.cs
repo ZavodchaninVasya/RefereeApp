@@ -954,9 +954,8 @@ namespace RefereeApp
             _blueCounters[0].Text = _blueNotes.ToString();
             _redCounters[1].Text = _redWarns.ToString();  // замечания
             _blueCounters[1].Text = _blueWarns.ToString();
-            // _redCounters[2] / _blueCounters[2] — предупреждения (пока = 0, добавим логику позже)
-            _redCounters[2].Text = "0";
-            _blueCounters[2].Text = "0";
+            _redCounters[2].Text = _redCnt[2].ToString();
+            _blueCounters[2].Text = _blueCnt[2].ToString();
 
             for (int i = 0; i < 4; i++)
             {
