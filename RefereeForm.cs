@@ -60,6 +60,9 @@ namespace RefereeApp
         private ScButton[,] _judgePlus = new ScButton[4, 2];   // [judge, side]
         private ScButton[,] _cntMinus = new ScButton[3, 2];    // [counter, side]
         private ScButton[,] _cntPlus = new ScButton[3, 2];
+        // Диалоги ручного ввода для каждого судьи и каждого счётчика
+        private ManualScoreDialog[,] _manualJudge = new ManualScoreDialog[4, 2];
+        private ManualScoreDialog[,] _manualCounter = new ManualScoreDialog[3, 2];
         // Счётчики: 0=зачётный удар, 1=замечания, 2=предупреждения
         private int[] _redCnt = new int[3], _blueCnt = new int[3];
 
@@ -407,10 +410,11 @@ namespace RefereeApp
                 // Подпись судьи (левая)
                 root.Controls.Add(_judgeNote[j], 0, row);
 
-                // Красный счёт судьи + кнопки +/−
+                // Красный счёт судьи + кнопки +/− и ручной ввод
                 var redJudgePanel = MakeJudgePanel(j, 0, _judgeRed[j]);
                 _judgeMinus[j, 0] = redJudgePanel.btnMinus;
                 _judgePlus[j, 0] = redJudgePanel.btnPlus;
+                _manualJudge[j, 0] = redJudgePanel.btnManual;
                 root.Controls.Add(redJudgePanel.panel, 1, row);
 
                 // Центр: [подпись строки] сверху, [красный счётчик + кнопки | синий счётчик + кнопки] снизу
@@ -444,9 +448,11 @@ namespace RefereeApp
                     var redCntPanel = MakeCounterPanel(j, 0, _redCounters[j]);
                     _cntMinus[j, 0] = redCntPanel.btnMinus;
                     _cntPlus[j, 0] = redCntPanel.btnPlus;
+                    _manualCounter[j, 0] = redCntPanel.btnManual;
                     var blueCntPanel = MakeCounterPanel(j, 1, _blueCounters[j]);
                     _cntMinus[j, 1] = blueCntPanel.btnMinus;
                     _cntPlus[j, 1] = blueCntPanel.btnPlus;
+                    _manualCounter[j, 1] = blueCntPanel.btnManual;
 
                     pairPanel.Controls.Add(redCntPanel.panel, 0, 0);
                     pairPanel.Controls.Add(blueCntPanel.panel, 1, 0);
@@ -455,10 +461,11 @@ namespace RefereeApp
                     root.Controls.Add(centerPanel, 2, row);
                 }
 
-                // Синий счёт судьи + кнопки +/−
+                // Синий счёт судьи + кнопки +/− и ручной ввод
                 var blueJudgePanel = MakeJudgePanel(j, 1, _judgeBlue[j]);
                 _judgeMinus[j, 1] = blueJudgePanel.btnMinus;
                 _judgePlus[j, 1] = blueJudgePanel.btnPlus;
+                _manualJudge[j, 1] = blueJudgePanel.btnManual;
                 root.Controls.Add(blueJudgePanel.panel, 4, row);
             }
 
@@ -1002,6 +1009,49 @@ namespace RefereeApp
                 "JudgeHit");
         }
 
+        private void JudgeSet(int judgeIdx, int side, int newValue)
+        {
+            if (judgeIdx < 0 || judgeIdx >= 4) return;
+            int delta = newValue - _judgeScores[judgeIdx, side];
+            _judgeScores[judgeIdx, side] = newValue;
+            if (_judgeScores[judgeIdx, side] < 0) _judgeScores[judgeIdx, side] = 0;
+            if (delta == 0) return;
+            RecomputeVotes();
+            RefreshAll();
+
+            string sideName = side == 0 ? "Red" : "Blue";
+            _historyLogger.Log(
+                _redName.Text, _blueName.Text, _roundNum,
+                "Judge" + (judgeIdx + 1), sideName, delta, _judgeScores[judgeIdx, side],
+                "ManualSet");
+        }
+
+        private void SetCounter(int counterIdx, int side, int newValue)
+        {
+            if (counterIdx < 0 || counterIdx > 2) return;
+            int old = side == 0 ? _redCnt[counterIdx] : _blueCnt[counterIdx];
+            int delta = newValue - old;
+            if (side == 0)
+            {
+                _redCnt[counterIdx] = newValue;
+                if (_redCnt[counterIdx] < 0) _redCnt[counterIdx] = 0;
+                delta = _redCnt[counterIdx] - old;
+            }
+            else
+            {
+                _blueCnt[counterIdx] = newValue;
+                if (_blueCnt[counterIdx] < 0) _blueCnt[counterIdx] = 0;
+                delta = _blueCnt[counterIdx] - old;
+            }
+            if (delta == 0) return;
+            RefreshAll();
+            string sideName = side == 0 ? "Red" : "Blue";
+            _historyLogger.LogCounter(
+                _redName.Text, _blueName.Text, _roundNum,
+                counterIdx, sideName, delta, side == 0 ? _redCnt[counterIdx] : _blueCnt[counterIdx],
+                "ManualSet");
+        }
+
         private void ScanSerialPorts()
         {
             // Оставлен для обратной совместимости, но делегирует в реальный контроллер.
@@ -1206,6 +1256,7 @@ namespace RefereeApp
             public TableLayoutPanel panel;
             public ScButton btnMinus;
             public ScButton btnPlus;
+            public ManualScoreDialog btnManual;
         }
 
         private JudgePanel MakeJudgePanel(int judge, int side, ScLabel scoreLabel)
@@ -1213,21 +1264,53 @@ namespace RefereeApp
             var p = new TableLayoutPanel
             {
                 Dock = DockStyle.Fill,
-                ColumnCount = 3,
+                ColumnCount = 4,
                 RowCount = 1,
                 BackColor = Color.Black
             };
-            p.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 25f));
-            p.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50f));
-            p.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 25f));
+            p.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 20f));
+            p.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 40f));
+            p.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 20f));
+            p.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 20f));
             scoreLabel.Dock = DockStyle.Fill;
 
             var btnM = MakeStepBtn("−", () => JudgeHit(judge, side, -1));
             var btnP = MakeStepBtn("+", () => JudgeHit(judge, side, 1));
+
+            string title = $"Судья {judge + 1} ({(side == 0 ? "Красный" : "Синий")})";
+            int initial = _judgeScores[judge, side];
+            var dlg = new ManualScoreDialog(title, initial, 0, 99)
+            {
+                Parent = this
+            };
+            dlg.OkClicked += (_, newValue) =>
+            {
+                JudgeSet(judge, side, newValue);
+            };
+
+            var btnManual = new ScButton
+            {
+                Text = "⌨",
+                Font = new Font("Segoe UI", 12, FontStyle.Bold),
+                Dock = DockStyle.Fill,
+                BackColor = Color.FromArgb(40, 80, 120),
+                ForeColor = Color.White,
+                TextAlign = ContentAlignment.MiddleCenter,
+                FlatStyle = FlatStyle.Flat,
+                Margin = new Padding(1)
+            };
+            btnManual.FlatAppearance.BorderSize = 0;
+            btnManual.Click += (s, e) =>
+            {
+                dlg.SetValue(_judgeScores[judge, side]);
+                dlg.Show(this);
+            };
+
             p.Controls.Add(btnM, 0, 0);
             p.Controls.Add(scoreLabel, 1, 0);
             p.Controls.Add(btnP, 2, 0);
-            return new JudgePanel { panel = p, btnMinus = btnM, btnPlus = btnP };
+            p.Controls.Add(btnManual, 3, 0);
+            return new JudgePanel { panel = p, btnMinus = btnM, btnPlus = btnP, btnManual = dlg };
         }
 
         private struct CounterPanel
@@ -1235,6 +1318,7 @@ namespace RefereeApp
             public TableLayoutPanel panel;
             public ScButton btnMinus;
             public ScButton btnPlus;
+            public ManualScoreDialog btnManual;
         }
 
         private CounterPanel MakeCounterPanel(int counterIdx, int side, ScLabel counterLabel)
@@ -1242,21 +1326,54 @@ namespace RefereeApp
             var p = new TableLayoutPanel
             {
                 Dock = DockStyle.Fill,
-                ColumnCount = 3,
+                ColumnCount = 4,
                 RowCount = 1,
                 BackColor = Color.Black
             };
-            p.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 25f));
-            p.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50f));
-            p.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 25f));
+            p.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 20f));
+            p.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 40f));
+            p.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 20f));
+            p.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 20f));
             counterLabel.Dock = DockStyle.Fill;
 
             var btnM = MakeStepBtn("−", () => StepCounter(counterIdx, side, -1));
             var btnP = MakeStepBtn("+", () => StepCounter(counterIdx, side, 1));
+
+            string[] rowNames = { "Зачётный удар", "Замечания", "Предупр." };
+            string title = rowNames[counterIdx] + " (" + (side == 0 ? "Красный" : "Синий") + ")";
+            int initial = side == 0 ? _redCnt[counterIdx] : _blueCnt[counterIdx];
+            var dlg = new ManualScoreDialog(title, initial, 0, 99)
+            {
+                Parent = this
+            };
+            dlg.OkClicked += (_, newValue) =>
+            {
+                SetCounter(counterIdx, side, newValue);
+            };
+
+            var btnManual = new ScButton
+            {
+                Text = "⌨",
+                Font = new Font("Segoe UI", 12, FontStyle.Bold),
+                Dock = DockStyle.Fill,
+                BackColor = Color.FromArgb(40, 80, 120),
+                ForeColor = Color.White,
+                TextAlign = ContentAlignment.MiddleCenter,
+                FlatStyle = FlatStyle.Flat,
+                Margin = new Padding(1)
+            };
+            btnManual.FlatAppearance.BorderSize = 0;
+            btnManual.Click += (s, e) =>
+            {
+                dlg.SetValue(side == 0 ? _redCnt[counterIdx] : _blueCnt[counterIdx]);
+                dlg.Show(this);
+            };
+
             p.Controls.Add(btnM, 0, 0);
             p.Controls.Add(counterLabel, 1, 0);
             p.Controls.Add(btnP, 2, 0);
-            return new CounterPanel { panel = p, btnMinus = btnM, btnPlus = btnP };
+            p.Controls.Add(btnManual, 3, 0);
+            return new CounterPanel { panel = p, btnMinus = btnM, btnPlus = btnP, btnManual = dlg };
         }
 
         private void StepCounter(int counterIdx, int side, int delta)
