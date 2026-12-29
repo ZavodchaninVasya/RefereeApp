@@ -1278,10 +1278,7 @@ namespace RefereeApp
 
             string title = $"Судья {judge + 1} ({(side == 0 ? "Красный" : "Синий")})";
             int initial = _judgeScores[judge, side];
-            var dlg = new ManualScoreDialog(title, initial, 0, 99)
-            {
-                Parent = this
-            };
+            var dlg = new ManualScoreDialog(title, initial, 0, 99);
             dlg.OkClicked += (_, newValue) =>
             {
                 JudgeSet(judge, side, newValue);
@@ -1341,10 +1338,7 @@ namespace RefereeApp
             string[] rowNames = { "Зачётный удар", "Замечания", "Предупр." };
             string title = rowNames[counterIdx] + " (" + (side == 0 ? "Красный" : "Синий") + ")";
             int initial = side == 0 ? _redCnt[counterIdx] : _blueCnt[counterIdx];
-            var dlg = new ManualScoreDialog(title, initial, 0, 99)
-            {
-                Parent = this
-            };
+            var dlg = new ManualScoreDialog(title, initial, 0, 99);
             dlg.OkClicked += (_, newValue) =>
             {
                 SetCounter(counterIdx, side, newValue);
