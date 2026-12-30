@@ -25,13 +25,13 @@ namespace RefereeApp
         private ScLabel[] _redCounters = new ScLabel[2];  // 0=замечания, 1=предупреждения
         private ScLabel[] _blueCounters = new ScLabel[2];
 
-        // Судьи 1-4: 1/2 лежат слева (красные), 3/4 справа (синие)
-        private ScLabel[] _judgeRed = new ScLabel[2];
-        private ScLabel[] _judgeBlue = new ScLabel[2];
-        private ScLabel[] _judgeNote = new ScLabel[2];
-        private ScLabel[] _judgeNoteBlue = new ScLabel[2];
+        // Судьи 1-4: 1/2 слева (красные), 3/4 справа (синие) — как в оригинале
+        private ScLabel[] _judgeRed = new ScLabel[4];
+        private ScLabel[] _judgeBlue = new ScLabel[4];
+        private ScLabel[] _judgeNote = new ScLabel[4];
+        private ScLabel[] _judgeNoteBlue = new ScLabel[4];
 
-        private ManualScoreDialog[,] _manualJudge = new ManualScoreDialog[2, 2];
+        private ManualScoreDialog[,] _manualJudge = new ManualScoreDialog[4, 2];
         private ManualScoreDialog[,] _manualCounter = new ManualScoreDialog[2, 2];
 
         private ScLabel _trophyRed = new();
@@ -79,7 +79,7 @@ namespace RefereeApp
         private bool _roundFinished = false;
         private int _redVotes = 0, _blueVotes = 0;
         private bool _redDq = false, _blueDq = false;
-        private int[,] _judgeScores = new int[2, 2];
+        private int[,] _judgeScores = new int[4, 2]; // 4 судьи, 2 стороны
 
         private List<Dictionary<string, string>> _participants = new();
         private ScoreHistoryLogger _historyLogger;
@@ -269,16 +269,19 @@ namespace RefereeApp
             _trophyBlue.Dock = DockStyle.Fill;
             _trophyBlue.TextAlign = ContentAlignment.MiddleCenter;
 
-            // ── Судейские ячейки (2 судьи × красный/синий) ──
-            for (int i = 0; i < 2; i++)
+            // ── Судейские ячейки (4 судьи × красный/синий) ──
+            for (int i = 0; i < 4; i++)
             {
-                _judgeRed[i] = MakeJudgeScore(i, 0, Color.FromArgb(204, 0, 0), i + 1);
-                _judgeBlue[i] = MakeJudgeScore(i, 1, Color.FromArgb(0, 0, 204), i + 3);
+                int displayIdx = i + 1;
+                _judgeRed[i] = MakeJudgeScore(i, 0, Color.FromArgb(204, 0, 0), displayIdx);
+                _judgeBlue[i] = MakeJudgeScore(i, 1, Color.FromArgb(0, 0, 204), displayIdx);
+
+                string noteText = "Судья " + displayIdx;
                 _judgeNote[i] = new ScLabel
                 {
                     Font = new Font("Segoe UI", 10, FontStyle.Bold),
                     ForeColor = Color.White,
-                    Text = "Судья " + (i + 1),
+                    Text = noteText,
                     TextAlign = ContentAlignment.MiddleCenter,
                     Dock = DockStyle.Fill
                 };
@@ -286,7 +289,7 @@ namespace RefereeApp
                 {
                     Font = new Font("Segoe UI", 10, FontStyle.Bold),
                     ForeColor = Color.White,
-                    Text = "Судья " + (i + 3),
+                    Text = noteText,
                     TextAlign = ContentAlignment.MiddleCenter,
                     Dock = DockStyle.Fill
                 };
@@ -389,33 +392,121 @@ namespace RefereeApp
             root.Controls.Add(bigScorePanel, 0, 2);
             root.SetColumnSpan(bigScorePanel, 3);
 
-            // Строки 3–4: судьи / счётчики (с ручной оценкой +/−)
-            // Судьи 1 и 2 — красные (слева), судьи 3 и 4 — синие (справа)
-            // Красные: judge 0 = судья 1, judge 1 = судья 2
-            // Синие: judge 0 = судья 3, judge 1 = судья 4
+            // Строки 3–6: судьи (4 судьи) и счётчики
+            // Оригинальная схема: 
+            // Rows 3-4: Судьи 1-2 (слева) + Счётчики (центр) + Судьи 3-4 (справа) — НЕТ, в оригинале иначе.
+            // В RefereeFormITF: 
+            // Col 0: Judge 1 (R), Judge 2 (R)
+            // Col 1: Judge 1 (B), Judge 2 (B) -- НЕВЕРНО. 
+            // Давайте посмотрим на RefereeFormITF.cs:
+            // lScoreR1 (Col 0, Row 8), lScoreR2 (Col 0, Row 5)
+            // lScoreB1 (Col 1, Row 8), lScoreB2 (Col 1, Row 5)
+            // lScoreR3 (Col 5, Row 5), lScoreR4 (Col 5, Row 8)
+            // lScoreB3 (Col 6, Row 5), lScoreB4 (Col 6, Row 8)
+            // То есть: 
+            // Левая группа (Cols 0-1): Судья 1 (R/B) и Судья 2 (R/B)
+            // Правая группа (Cols 5-6): Судья 3 (R/B) и Судья 4 (R/B)
+            
+            // Адаптируем нашу сетку из 3 колонок:
+            // Col 0: Судьи 1 и 2 (Красные и Синие очки)
+            // Col 1: Счётчики (Замечания/Предупреждения)
+            // Col 2: Судьи 3 и 4 (Красные и Синие очки)
+
+            // Строка 3: Судья 1 (Left), Счётчики 1 (Center), Судья 3 (Right)
+            // Строка 4: Судья 2 (Left), Счётчики 2 (Center), Судья 4 (Right)
+            
+            // Для компактности разместим по 2 судьи в одной ячейке левой/правой колонки через вложенные панели
+            
+            // Левая панель (Судьи 1 и 2)
+            var leftJudgesPanel = new TableLayoutPanel
+            {
+                Dock = DockStyle.Fill,
+                ColumnCount = 1,
+                RowCount = 2,
+                BackColor = Color.Black
+            };
+            leftJudgesPanel.RowStyles.Add(new RowStyle(SizeType.Percent, 50f));
+            leftJudgesPanel.RowStyles.Add(new RowStyle(SizeType.Percent, 50f));
+            
+            // Панель для Судьи 1 (Красный + Синий)
+            var j1Panel = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 1, BackColor = Color.Black };
+            j1Panel.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50f));
+            j1Panel.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50f));
+            var j1r = MakeJudgePanel(0, 0, _judgeRed[0]); _manualJudge[0, 0] = j1r.btnManual;
+            var j1b = MakeJudgePanel(0, 1, _judgeBlue[0]); _manualJudge[0, 1] = j1b.btnManual;
+            j1Panel.Controls.Add(j1r.panel, 0, 0);
+            j1Panel.Controls.Add(j1b.panel, 1, 0);
+            
+            // Панель для Судьи 2 (Красный + Синий)
+            var j2Panel = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 1, BackColor = Color.Black };
+            j2Panel.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50f));
+            j2Panel.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50f));
+            var j2r = MakeJudgePanel(1, 0, _judgeRed[1]); _manualJudge[1, 0] = j2r.btnManual;
+            var j2b = MakeJudgePanel(1, 1, _judgeBlue[1]); _manualJudge[1, 1] = j2b.btnManual;
+            j2Panel.Controls.Add(j2r.panel, 0, 0);
+            j2Panel.Controls.Add(j2b.panel, 1, 0);
+
+            leftJudgesPanel.Controls.Add(j1Panel, 0, 0);
+            leftJudgesPanel.Controls.Add(j2Panel, 0, 1);
+            root.Controls.Add(leftJudgesPanel, 0, 3);
+            root.SetRowSpan(leftJudgesPanel, 2); // Занимает строки 3 и 4
+
+            // Правая панель (Судьи 3 и 4)
+            var rightJudgesPanel = new TableLayoutPanel
+            {
+                Dock = DockStyle.Fill,
+                ColumnCount = 1,
+                RowCount = 2,
+                BackColor = Color.Black
+            };
+            rightJudgesPanel.RowStyles.Add(new RowStyle(SizeType.Percent, 50f));
+            rightJudgesPanel.RowStyles.Add(new RowStyle(SizeType.Percent, 50f));
+
+            // Панель для Судьи 3
+            var j3Panel = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 1, BackColor = Color.Black };
+            j3Panel.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50f));
+            j3Panel.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50f));
+            var j3r = MakeJudgePanel(2, 0, _judgeRed[2]); _manualJudge[2, 0] = j3r.btnManual;
+            var j3b = MakeJudgePanel(2, 1, _judgeBlue[2]); _manualJudge[2, 1] = j3b.btnManual;
+            j3Panel.Controls.Add(j3r.panel, 0, 0);
+            j3Panel.Controls.Add(j3b.panel, 1, 0);
+
+            // Панель для Судьи 4
+            var j4Panel = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 1, BackColor = Color.Black };
+            j4Panel.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50f));
+            j4Panel.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50f));
+            var j4r = MakeJudgePanel(3, 0, _judgeRed[3]); _manualJudge[3, 0] = j4r.btnManual;
+            var j4b = MakeJudgePanel(3, 1, _judgeBlue[3]); _manualJudge[3, 1] = j4b.btnManual;
+            j4Panel.Controls.Add(j4r.panel, 0, 0);
+            j4Panel.Controls.Add(j4b.panel, 1, 0);
+
+            rightJudgesPanel.Controls.Add(j3Panel, 0, 0);
+            rightJudgesPanel.Controls.Add(j4Panel, 0, 1);
+            root.Controls.Add(rightJudgesPanel, 2, 3);
+            root.SetRowSpan(rightJudgesPanel, 2); // Занимает строки 3 и 4
+
+            // Центр: Счётчики (Замечания/Предупреждения) для строк 3-4
+            var centerCountersPanel = new TableLayoutPanel
+            {
+                Dock = DockStyle.Fill,
+                ColumnCount = 1,
+                RowCount = 2,
+                BackColor = Color.Black
+            };
+            centerCountersPanel.RowStyles.Add(new RowStyle(SizeType.Percent, 50f));
+            centerCountersPanel.RowStyles.Add(new RowStyle(SizeType.Percent, 50f));
+
             for (int j = 0; j < 2; j++)
             {
-                int row = 3 + j;
-                // Подпись судьи (левая) — красные судьи 1-2 в колонке 0, синие 3-4 в колонке 2
-                root.Controls.Add(_judgeNote[j], 0, row);
-                root.Controls.Add(_judgeNoteBlue[j], 2, row);
-
-                // Красный счёт судьи (judges 0-1)
-                var redJudgePanel = MakeJudgePanel(j, 0, _judgeRed[j]);
-                _manualJudge[j, 0] = redJudgePanel.btnManual;
-                root.Controls.Add(redJudgePanel.panel, 1, row);
-
-                // Центр: счётчики для строк 0 и 1 (замечания, предупреждения)
-                var centerPanel = new TableLayoutPanel
+                var rowPanel = new TableLayoutPanel
                 {
                     Dock = DockStyle.Fill,
-                    ColumnCount = 1,
-                    RowCount = 2,
+                    ColumnCount = 2,
+                    RowCount = 1,
                     BackColor = Color.Black
                 };
-                centerPanel.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f));
-                centerPanel.RowStyles.Add(new RowStyle(SizeType.Absolute, 18f));
-                centerPanel.RowStyles.Add(new RowStyle(SizeType.Percent, 100f));
+                rowPanel.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50f));
+                rowPanel.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50f));
 
                 var capLabel = new ScLabel
                 {
@@ -425,34 +516,20 @@ namespace RefereeApp
                     Dock = DockStyle.Fill,
                     TextAlign = ContentAlignment.MiddleCenter
                 };
-                centerPanel.Controls.Add(capLabel, 0, 0);
-
-                var pairPanel = new TableLayoutPanel
-                {
-                    Dock = DockStyle.Fill,
-                    ColumnCount = 2,
-                    RowCount = 1,
-                    BackColor = Color.Black
-                };
-                pairPanel.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50f));
-                pairPanel.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50f));
+                rowPanel.Controls.Add(capLabel, 0, 0);
+                rowPanel.Controls.Add(capLabel, 1, 0);
 
                 var redCntPanel = MakeCounterPanel(j, 0, _redCounters[j]);
                 _manualCounter[j, 0] = redCntPanel.btnManual;
                 var blueCntPanel = MakeCounterPanel(j, 1, _blueCounters[j]);
                 _manualCounter[j, 1] = blueCntPanel.btnManual;
 
-                pairPanel.Controls.Add(redCntPanel.panel, 0, 0);
-                pairPanel.Controls.Add(blueCntPanel.panel, 1, 0);
-                centerPanel.Controls.Add(pairPanel, 0, 1);
-
-                root.Controls.Add(centerPanel, 1, row);
-
-                // Синий счёт судьи (judges 0-1)
-                var blueJudgePanel = MakeJudgePanel(j, 1, _judgeBlue[j]);
-                _manualJudge[j, 1] = blueJudgePanel.btnManual;
-                root.Controls.Add(blueJudgePanel.panel, 1, row);
+                rowPanel.Controls.Add(redCntPanel.panel, 0, 0);
+                rowPanel.Controls.Add(blueCntPanel.panel, 1, 0);
+                centerCountersPanel.Controls.Add(rowPanel, 0, j);
             }
+            root.Controls.Add(centerCountersPanel, 1, 3);
+            root.SetRowSpan(centerCountersPanel, 2);
 
             // Строка 5: Мед-К | Дисквал-К | Стоп-мед | Контроллер | Дисквал-С | Мед-С
             var btnRow1 = new TableLayoutPanel
@@ -766,7 +843,7 @@ namespace RefereeApp
             {
                 if (_roundNum < 3) _roundNum++;
                 _roundFinished = false;
-                for (int i = 0; i < 2; i++)
+                for (int i = 0; i < 4; i++)
                 {
                     _judgeScores[i, 0] = 0;
                     _judgeScores[i, 1] = 0;
@@ -862,7 +939,7 @@ namespace RefereeApp
 
         private void ResetMatch()
         {
-            for (int i = 0; i < 2; i++)
+            for (int i = 0; i < 4; i++)
             {
                 _judgeScores[i, 0] = 0;
                 _judgeScores[i, 1] = 0;
@@ -885,7 +962,7 @@ namespace RefereeApp
         {
             _redVotes = 0;
             _blueVotes = 0;
-            for (int i = 0; i < 2; i++)
+            for (int i = 0; i < 4; i++)
             {
                 if (_judgeScores[i, 0] > _judgeScores[i, 1]) _redVotes++;
                 else if (_judgeScores[i, 1] > _judgeScores[i, 0]) _blueVotes++;
@@ -923,7 +1000,7 @@ namespace RefereeApp
             _redCounters[1].Text = _redCnt[1].ToString();   // предупреждения
             _blueCounters[1].Text = _blueCnt[1].ToString();
 
-            for (int i = 0; i < 2; i++)
+            for (int i = 0; i < 4; i++)
             {
                 _judgeRed[i].Text = _judgeScores[i, 0].ToString();
                 _judgeBlue[i].Text = _judgeScores[i, 1].ToString();
@@ -961,7 +1038,7 @@ namespace RefereeApp
 
         private void JudgeHit(int judgeIdx, int side, int delta)
         {
-            if (judgeIdx < 0 || judgeIdx >= 2) return;
+            if (judgeIdx < 0 || judgeIdx >= 4) return;
             _judgeScores[judgeIdx, side] += delta;
             if (_judgeScores[judgeIdx, side] < 0) _judgeScores[judgeIdx, side] = 0;
             RecomputeVotes();
@@ -976,7 +1053,7 @@ namespace RefereeApp
 
         private void JudgeSet(int judgeIdx, int side, int newValue)
         {
-            if (judgeIdx < 0 || judgeIdx >= 2) return;
+            if (judgeIdx < 0 || judgeIdx >= 4) return;
             int delta = newValue - _judgeScores[judgeIdx, side];
             _judgeScores[judgeIdx, side] = newValue;
             if (_judgeScores[judgeIdx, side] < 0) _judgeScores[judgeIdx, side] = 0;
@@ -1273,7 +1350,7 @@ namespace RefereeApp
             p.RowStyles.Add(new RowStyle(SizeType.Percent, 60f));
             scoreLabel.Dock = DockStyle.Fill;
 
-            string title = $"Судья {(side == 0 ? judge + 1 : judge + 3)} ({(side == 0 ? "Красный" : "Синий")})";
+            string title = $"Судья {judge + 1} ({(side == 0 ? "Красный" : "Синий")})";
             int initial = _judgeScores[judge, side];
             var dlg = new ManualScoreDialog(title, initial, 0, 99);
             dlg.OkClicked += (_, newValue) =>
