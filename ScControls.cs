@@ -105,7 +105,7 @@ namespace RefereeApp
     }
 
     /// <summary>
-    /// Panel, который рисует красный или синий шлем (каска) для бойца.
+    /// Panel, который рисует каску (шлем) для бойца: купол + полоса + лицевое отверстие.
     /// </summary>
     public class HelmetPanel : Panel
     {
@@ -130,21 +130,52 @@ namespace RefereeApp
             g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
 
             int w = Width, h = Height;
-            int cx = w / 2, cy = h / 2;
-            int r = Math.Min(w, h) / 2 - 4;
-            if (r <= 0) return;
+            if (w < 8 || h < 8) return;
 
-            var main = IsRed ? Color.FromArgb(200, 0, 0) : Color.FromArgb(0, 0, 200);
-            var dark = IsRed ? Color.FromArgb(120, 0, 0) : Color.FromArgb(0, 0, 120);
+            // Каска занимает центр, слегка вытянута по вертикали
+            int m = 3;
+            int bw = w - 2 * m;              // ширина купола
+            int bh = h - 2 * m;              // высота
+            var rect = new Rectangle(m, m, bw, bh);
 
-            // Шлем (овал)
-            using var br = new System.Drawing.Drawing2D.LinearGradientBrush(
-                new Point(cx - r, cy - r), new Point(cx + r, cy + r), main, dark);
-            g.FillEllipse(br, cx - r, cy - r, r * 2, r * 2);
+            Color main, light, dark, hole;
+            if (IsRed)
+            {
+                main = Color.FromArgb(190, 0, 0);
+                light = Color.FromArgb(240, 90, 90);
+                dark = Color.FromArgb(90, 0, 0);
+                hole = Color.FromArgb(20, 0, 0);
+            }
+            else
+            {
+                main = Color.FromArgb(0, 0, 190);
+                light = Color.FromArgb(90, 90, 240);
+                dark = Color.FromArgb(0, 0, 90);
+                hole = Color.FromArgb(0, 0, 20);
+            }
 
-            // Дуга/полоса
-            using var pen = new Pen(Color.Black, 2f);
-            g.DrawEllipse(pen, cx - r, cy - r, r * 2, r * 2);
+            // Купол (верхние ~60%)
+            int domeH = (int)(bh * 0.62);
+            var dome = new Rectangle(rect.X, rect.Y, rect.Width, domeH + 6);
+            using var domeBrush = new System.Drawing.Drawing2D.LinearGradientBrush(
+                new System.Drawing.RectangleF(dome.X, dome.Y, dome.Width, dome.Height), light, main,
+                System.Drawing.Drawing2D.LinearGradientMode.Horizontal);
+            g.FillEllipse(domeBrush, dome);
+
+            // Полоса-поперечина (бровь)
+            int bandY = rect.Y + domeH;
+            using (var bandPen = new Pen(dark, 2f))
+            g.DrawLine(bandPen, rect.X + 2, bandY, rect.Right - 2, bandY);
+
+            // Лицевое отверстие (нижняя часть)
+            int faceW = (int)(bw * 0.55);
+            int faceX = rect.X + (bw - faceW) / 2;
+            int faceY = bandY + 3;
+            int faceH = Math.Max(4, rect.Bottom - faceY - 2);
+            using (var faceBrush = new System.Drawing.Drawing2D.LinearGradientBrush(
+                new System.Drawing.RectangleF(faceX, faceY, faceW, faceH), Color.Transparent, hole,
+                System.Drawing.Drawing2D.LinearGradientMode.Vertical))
+            g.FillEllipse(faceBrush, faceX, faceY, faceW, faceH);
         }
     }
 }
